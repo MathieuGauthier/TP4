@@ -119,6 +119,11 @@ class ToolWindow(QWidget):
         self.ngon_check.setChecked(True)
         layout.addWidget(self.ngon_check)
 
+        # ---- Scale : seulement une case à cocher ----
+        self.scale_check = QCheckBox("Scale à (1, 1, 1)")
+        self.scale_check.setChecked(True)
+        layout.addWidget(self.scale_check)
+                         
         # ---- Bouton et liste des résultats ----
         validate_button = QPushButton("Valider la sélection")
         validate_button.clicked.connect(self.validate_clicked)
@@ -133,6 +138,7 @@ class ToolWindow(QWidget):
             "vertex": self.vertex_check.isChecked(),
             "max_vertices": self.max_vertex_spin.value(),
             "ngons": self.ngon_check.isChecked(),
+            "scale": self.scale_check.isChecked(),
         }
 
         try:

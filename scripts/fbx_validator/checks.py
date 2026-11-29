@@ -70,3 +70,25 @@ def check_ngons(obj):
         message = f"{len(ngons)} N-Gon(s) trouvé(s)"
 
     return make_result("N-Gons", passed, message)
+
+# ---------------- Scale ----------------
+
+# Petite marge d'erreur : en informatique, 1.0 peut devenir 0.99999999
+SCALE_TOLERANCE = 0.0001
+
+
+def check_scale(obj):
+    # Vérifie que le scale de l'objet est (1, 1, 1)
+    # getAttr sur un attribut à 3 valeurs retourne [(x, y, z)], d'où le [0]
+    scale_x, scale_y, scale_z = cmds.getAttr(obj + ".scale")[0]
+
+    passed = True
+    for value in (scale_x, scale_y, scale_z):
+        if abs(value - 1.0) > SCALE_TOLERANCE:
+            passed = False
+
+    message = f"Scale ({scale_x:.2f}, {scale_y:.2f}, {scale_z:.2f})"
+    if not passed:
+        message += ", attendu (1, 1, 1)"
+
+    return make_result("Scale", passed, message)

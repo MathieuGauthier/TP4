@@ -47,7 +47,7 @@ def run_validation(settings):
     if not meshes:
         raise ValueError("Sélectionne au moins un mesh dans la scène.")
 
-    if not (settings["vertex"] or settings["ngons"]):
+    if not (settings["vertex"] or settings["ngons"] or settings["scales"]):
         raise ValueError("Coche au moins une vérification.")
 
     results = []
@@ -56,4 +56,6 @@ def run_validation(settings):
             results.append((mesh, checks.check_vertex_count(mesh, settings["max_vertices"])))
         if settings["ngons"]:
             results.append((mesh, checks.check_ngons(mesh)))
+        if settings["scale"]:
+            results.append((mesh, checks.check_scale(mesh)))
     return results
