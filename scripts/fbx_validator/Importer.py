@@ -27,16 +27,13 @@ def import_fbx(file_path):
     load_fbx_plugin()
 
     # Tout l'import devient UNE seule action dans l'historique (un Ctrl+Z)
-    cmds.undoInfo(openChunk=True)
-    try:
-        new_nodes = cmds.file(
-            file_path,
-            i=True,
-            type="FBX",
-            ignoreVersion=True,
-            returnNewNodes=True,
-        )
-    finally:
-        cmds.undoInfo(closeChunk=True)
+
+    new_nodes = cmds.file(
+        file_path,
+        i=True,
+        type="FBX",
+        ignoreVersion=True,
+        returnNewNodes=True,
+    )
 
     return cmds.ls(new_nodes, type="transform")
