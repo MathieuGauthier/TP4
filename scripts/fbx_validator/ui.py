@@ -105,6 +105,7 @@ class ToolWindow(QWidget):
         layout = QVBoxLayout(self)
 
         # ---- Vérifications ----
+
         layout.addWidget(QLabel("Vérifications à faire :"))
 
         # ---- Nombre de vertex : case à cocher + champ numérique pour la limite ----
@@ -135,6 +136,7 @@ class ToolWindow(QWidget):
         layout.addWidget(self.name_check)
 
         # ---- Nommage ----
+        layout.addSpacing(15)
         layout.addWidget(QLabel("Nommage :"))
 
         form = QFormLayout()
@@ -149,7 +151,7 @@ class ToolWindow(QWidget):
         form.addRow("Préfixe", self.prefix_edit)
 
         self.suffix_edit = QLineEdit()
-        self.suffix_edit.setPlaceholderText("Ex. : _geo")
+        self.suffix_edit.setPlaceholderText("Ex. : _01")
         form.addRow("Suffixe", self.suffix_edit)
 
         # ---- Couleur de l'Outliner ----
@@ -165,16 +167,22 @@ class ToolWindow(QWidget):
         self.update_color_button()
 
         # ---- Boutons et résultats ----
-        validate_button = QPushButton("Valider la sélection")
-        validate_button.clicked.connect(self.validate_clicked)
-        layout.addWidget(validate_button)
+        # ---- Résultats, puis Valider toujours en dernier ----
 
         apply_button = QPushButton("Appliquer le nommage")
         apply_button.clicked.connect(self.apply_clicked)
         layout.addWidget(apply_button)
 
+        validate_button = QPushButton("Valider la sélection")
+        validate_button.clicked.connect(self.validate_clicked)
+        layout.addWidget(validate_button)
+
+        layout.addSpacing(15)
         self.result_list = QListWidget()
         layout.addWidget(self.result_list)
+
+
+
 
     # ---------------- Lecture de l'interface ----------------
 
