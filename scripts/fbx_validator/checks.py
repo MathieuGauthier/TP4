@@ -1,0 +1,72 @@
+# FbxValidator : vérifications (lecture seule, ne modifie jamais la scène)
+
+from maya import cmds
+
+
+# ---------------- Outils communs ----------------
+
+def get_selected_meshes():
+    # Retourne la liste des meshes sélectionnés (liste vide si rien)
+    selection = cmds.ls(selection=True, transforms=True)
+    meshes = []
+    for obj in selection:
+        # Un mesh a une "shape" de type mesh sous son transform
+        shapes = cmds.listRelatives(obj, shapes=True, type="mesh")
+        if shapes:
+            meshes.append(obj)
+    return meshes
+
+
+def make_result(name, passed, message):
+    # Crée un résultat de vérification (même forme pour toutes les vérifications)
+    return {"name": name, "passed": passed, "message": message}
+
+
+# ---------------- Nombre de vertex ----------------
+
+def check_vertex_count(obj, max_vertices):
+    # Vérifie que l'objet ne dépasse pas le nombre maximal de vertex
+    count = cmds.polyEvaluate(obj, vertex=True)
+    passed = count <= max_vertices # verifie si le nombre de vertex est plus petit ou egale.
+
+    if passed:
+        message = f"{count} vertex (maximum : {max_vertices})"
+    else:
+        message = f"{count} vertex, la limite est de {max_vertices}"
+
+    return make_result("Nombre de vertex", passed, message)
+
+
+# ---------------- N-Gons ----------------
+
+def find_ngons(obj):
+    # Retourne la liste des faces de l'objet qui ont plus de 4 côtés
+    # polyInfo retourne une ligne de texte par face, par exemple :
+    # "FACE      0:      0      1      2      3 \n"
+    # le .f[*] designe toutes les faces de l'objet.
+    lines = cmds.polyInfo(obj + ".f[*]", faceToVertex=True)
+
+    # Liste vide pour pouvoir la remplir avec append.
+    ngons = []
+    for line in lines:
+        # unpacking
+        face_part, vertex_part = line.split(":") # Coupe la ligne à chaque ":" en deux morceaux
+        face_index = face_part.split()[1]  # Le [1] prend le deuxième élément : "0" (le numéro de la face)
+        vertex_count = len(vertex_part.split())
+
+        if vertex_count > 4:
+            ngons.append(f"{obj}.f[{face_index}]")
+    return ngons
+
+
+def check_ngons(obj):
+    # Vérifie que l'objet ne contient aucun N-Gon
+    ngons = find_ngons(obj)
+    passed = len(ngons) == 0
+
+    if passed:
+        message = "Aucun N-Gon"
+    else:
+        message = f"{len(ngons)} N-Gon(s) trouvé(s)"
+
+    return make_result("N-Gons", passed, message)
