@@ -92,3 +92,24 @@ def check_scale(obj):
         message += ", attendu (1, 1, 1)"
 
     return make_result("Scale", passed, message)
+
+# ---------------- Nom ----------------
+
+def check_name(obj, prefix, suffix):
+    # Vérifie que le nom commence par le préfixe et finit par le suffixe
+    # split("|")[-1] garde seulement le nom court (sans le chemin des parents)
+    short_name = obj.split("|")[-1]
+
+    problems = []
+    if prefix and not short_name.startswith(prefix):
+        problems.append(f"préfixe « {prefix} » manquant")
+    if suffix and not short_name.endswith(suffix):
+        problems.append(f"suffixe « {suffix} » manquant")
+
+    passed = len(problems) == 0
+    if passed:
+        message = f"Nom correct ({short_name})"
+    else:
+        message = f"{short_name} : " + ", ".join(problems)
+
+    return make_result("Nom", passed, message)

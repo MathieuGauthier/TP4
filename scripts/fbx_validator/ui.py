@@ -2,13 +2,13 @@
 
 from maya import OpenMayaUI as omui
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget,
+    QCheckBox, QColorDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QLineEdit, QListWidget, QMessageBox, QPushButton, QSpinBox, QVBoxLayout,
+    QWidget,
 )
 from shiboken6 import wrapInstance
-
-from fbx_validator import importer
 
 
 # ---------------- Outils communs ----------------
@@ -86,19 +86,25 @@ class ImportWindow(QWidget):
 
 class ToolWindow(QWidget):
 
-    def __init__(self, on_validate):
+    def __init__(self, on_validate, on_apply):
         super().__init__(get_maya_main_window())
         self.setWindowFlags(Qt.Tool)
         self.setWindowTitle("FbxValidator")
         self.setMinimumWidth(420)
 
-        # Fonction à appeler au clic sur Valider (fournie par le main)
+        # Fonctions à appeler (fournies par le main)
         self.on_validate = on_validate
+        self.on_apply = on_apply
+
+        # Couleur choisie pour l'Outliner (orange par défaut)
+        self.color = QColor(255, 140, 0)
 
         self.build_ui()
 
     def build_ui(self):
         layout = QVBoxLayout(self)
+
+        # ---- Vérifications ----
         layout.addWidget(QLabel("Vérifications à faire :"))
 
         # ---- Nombre de vertex : case à cocher + champ numérique pour la limite ----
@@ -123,31 +129,107 @@ class ToolWindow(QWidget):
         self.scale_check = QCheckBox("Scale à (1, 1, 1)")
         self.scale_check.setChecked(True)
         layout.addWidget(self.scale_check)
-                         
-        # ---- Bouton et liste des résultats ----
+
+        self.name_check = QCheckBox("Nom avec le préfixe / suffixe ci-dessous")
+        self.name_check.setChecked(True)
+        layout.addWidget(self.name_check)
+
+        # ---- Nommage ----
+        layout.addWidget(QLabel("Nommage :"))
+
+        form = QFormLayout()
+        layout.addLayout(form)
+
+        self.new_name_edit = QLineEdit()
+        self.new_name_edit.setPlaceholderText("Vide = garder le nom actuel")
+        form.addRow("Nouveau nom", self.new_name_edit)
+
+        self.prefix_edit = QLineEdit()
+        self.prefix_edit.setPlaceholderText("Ex. : SM_")
+        form.addRow("Préfixe", self.prefix_edit)
+
+        self.suffix_edit = QLineEdit()
+        self.suffix_edit.setPlaceholderText("Ex. : _geo")
+        form.addRow("Suffixe", self.suffix_edit)
+
+        # ---- Couleur de l'Outliner ----
+        color_row = QHBoxLayout()
+        layout.addLayout(color_row)
+
+        self.color_check = QCheckBox("Colorer dans l'Outliner")
+        color_row.addWidget(self.color_check)
+
+        self.color_button = QPushButton("Couleur")
+        self.color_button.clicked.connect(self.choose_color)
+        color_row.addWidget(self.color_button)
+        self.update_color_button()
+
+        # ---- Boutons et résultats ----
         validate_button = QPushButton("Valider la sélection")
         validate_button.clicked.connect(self.validate_clicked)
         layout.addWidget(validate_button)
 
+        apply_button = QPushButton("Appliquer le nommage")
+        apply_button.clicked.connect(self.apply_clicked)
+        layout.addWidget(apply_button)
+
         self.result_list = QListWidget()
         layout.addWidget(self.result_list)
 
-    def validate_clicked(self):
-        # On lit l'état de l'interface et on le donne au main sous forme de dictionnaire
-        settings = {
+    # ---------------- Lecture de l'interface ----------------
+
+    def get_settings(self):
+        # Lit tout ce qu'il y a dans l'interface et le met dans un dictionnaire
+        return {
             "vertex": self.vertex_check.isChecked(),
             "max_vertices": self.max_vertex_spin.value(),
             "ngons": self.ngon_check.isChecked(),
             "scale": self.scale_check.isChecked(),
+            "name": self.name_check.isChecked(),
+            "new_name": self.new_name_edit.text().strip(),
+            "prefix": self.prefix_edit.text().strip(),
+            "suffix": self.suffix_edit.text().strip(),
+            "use_color": self.color_check.isChecked(),
+            # redF(), greenF() et blueF() donnent des valeurs entre 0 et 1
+            "color": (self.color.redF(), self.color.greenF(), self.color.blueF()),
         }
 
+    # ---------------- Couleur ----------------
+
+    def choose_color(self):
+        # Ouvre la fenêtre de choix de couleur de Qt
+        color = QColorDialog.getColor(self.color, self, "Choisir la couleur")
+        # isValid() est False si l'artiste ferme la fenêtre sans choisir
+        if color.isValid():
+            self.color = color
+            self.update_color_button()
+
+    def update_color_button(self):
+        # Le bouton prend la couleur choisie (name() donne par ex. "#ff8c00")
+        self.color_button.setStyleSheet(f"background-color: {self.color.name()};")
+
+    # ---------------- Actions des boutons ----------------
+
+    def validate_clicked(self):
         try:
-            results = self.on_validate(settings)
+            results = self.on_validate(self.get_settings())
         except ValueError as error:
             QMessageBox.warning(self, "Validation impossible", str(error))
             return
 
         self.show_results(results)
+
+    def apply_clicked(self):
+        try:
+            new_names = self.on_apply(self.get_settings())
+        except ValueError as error:
+            QMessageBox.warning(self, "Nommage impossible", str(error))
+            return
+
+        self.result_list.clear()
+        self.result_list.addItem(
+            f"✏️ {len(new_names)} objet(s) mis à jour : {', '.join(new_names)}"
+        )
 
     def show_results(self, results):
         # Affiche une ligne par vérification : ✅ si réussie, ❌ sinon
