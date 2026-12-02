@@ -86,7 +86,7 @@ class ImportWindow(QWidget):
 
 class ToolWindow(QWidget):
 
-    def __init__(self, on_validate, on_apply):
+    def __init__(self, on_validate, on_apply, on_freeze_scale):
         super().__init__(get_maya_main_window())
         self.setWindowFlags(Qt.Tool)
         self.setWindowTitle("FbxValidator")
@@ -95,6 +95,7 @@ class ToolWindow(QWidget):
         # Fonctions à appeler (fournies par le main)
         self.on_validate = on_validate
         self.on_apply = on_apply
+        self.on_freeze_scale = on_freeze_scale
 
         # Couleur choisie pour l'Outliner (orange par défaut)
         self.color = QColor(255, 140, 0)
@@ -173,6 +174,10 @@ class ToolWindow(QWidget):
         apply_button.clicked.connect(self.apply_clicked)
         layout.addWidget(apply_button)
 
+        freeze_button = QPushButton("Geler le scale")
+        freeze_button.clicked.connect(self.freeze_scale_clicked)
+        layout.addWidget(freeze_button)
+
         validate_button = QPushButton("Valider la sélection")
         validate_button.clicked.connect(self.validate_clicked)
         layout.addWidget(validate_button)
@@ -238,6 +243,18 @@ class ToolWindow(QWidget):
         self.result_list.addItem(
             f"✏️ {len(new_names)} objet(s) mis à jour : {', '.join(new_names)}"
         )
+
+    def freeze_scale_clicked(self):
+        try:
+            count = self.on_freeze_scale()
+        except ValueError as error:
+            QMessageBox.warning(self, "Correction impossible", str(error))
+            return
+
+        self.result_list.clear()
+        self.result_list.addItem(f"🔧 Scale gelé sur {count} objet(s)")
+
+        
 
     def show_results(self, results):
         # Affiche une ligne par vérification : ✅ si réussie, ❌ sinon

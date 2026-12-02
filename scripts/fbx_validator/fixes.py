@@ -63,3 +63,22 @@ def apply_naming(objects, new_name, prefix, suffix, color):
         cmds.undoInfo(closeChunk=True)
 
     return new_names
+
+
+# ---------------- Scale ----------------
+
+def freeze_scale(objects):
+    # Remet le scale à (1, 1, 1) sans changer la taille visible (Freeze Transformations)
+    # Un seul Ctrl+Z annule le freeze de tous les objets
+    # Si le scale est negatif, les Normales seront inversees.
+    cmds.undoInfo(openChunk=True)
+    try:
+        for obj in objects:
+            # apply=True applique la valeur dans la géométrie ;
+            # on cible seulement le scale, pas la position ni la rotation
+            # makeIdentity est la command maya derriere le freeze transformation
+            cmds.makeIdentity(
+                obj, apply=True, scale=True, translate=False, rotate=False
+            )
+    finally:
+        cmds.undoInfo(closeChunk=True)

@@ -3,7 +3,7 @@
 from maya import cmds
 
 
-# ---------------- Outils communs ----------------
+# ---------------- Outils de lecture ----------------
 
 def get_selected_meshes():
     # Retourne la liste des meshes sélectionnés (liste vide si rien)
