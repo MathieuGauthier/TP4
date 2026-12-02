@@ -23,15 +23,16 @@ def get_maya_main_window():
 
 class ImportWindow(QWidget):
 
-    def __init__(self, on_imported):
+    def __init__(self, on_imported, on_skipped):
         # Parent = Maya + flag Tool : la fenêtre reste toujours devant Maya
         super().__init__(get_maya_main_window())
         self.setWindowFlags(Qt.Tool)
         self.setWindowTitle("FbxValidator - Importer un FBX")
         self.setMinimumWidth(400)
 
-        # Fonction à appeler quand l'import a réussi (fournie par le main)
+        # Fonction à appeler quand l'import a réussi (fournie par le main) ou que l'artiste ne veux pas importer.
         self.on_imported = on_imported
+        self.on_skipped = on_skipped
 
         self.build_ui()
 
@@ -53,6 +54,11 @@ class ImportWindow(QWidget):
         import_button = QPushButton("Importer")
         import_button.clicked.connect(self.import_clicked)
         layout.addWidget(import_button)
+
+        skip_button = QPushButton("Passer l'import (utiliser la sélection de Maya)")
+        skip_button.clicked.connect(self.skip_clicked)
+        layout.addWidget(skip_button)
+
 
     def browse(self):
         # Ouvre l'explorateur de fichiers et remplit le champ
@@ -81,6 +87,10 @@ class ImportWindow(QWidget):
 
         self.on_imported(nodes)
 
+    def skip_clicked(self):
+        # L'artiste utilise un objet déjà dans Maya : on passe directement à l'outil
+        self.on_skipped()
+
 
 # ---------------- Fenêtre de l'outil ----------------
 
@@ -106,7 +116,7 @@ class ToolWindow(QWidget):
         layout = QVBoxLayout(self)
 
         # ---- Vérifications ----
-
+        layout.addSpacing(15)
         layout.addWidget(QLabel("Vérifications à faire :"))
 
         # ---- Nombre de vertex : case à cocher + champ numérique pour la limite ----
@@ -152,8 +162,12 @@ class ToolWindow(QWidget):
         form.addRow("Préfixe", self.prefix_edit)
 
         self.suffix_edit = QLineEdit()
-        self.suffix_edit.setPlaceholderText("Ex. : _01")
+        self.suffix_edit.setPlaceholderText("Ex. : _geo")
         form.addRow("Suffixe", self.suffix_edit)
+
+        self.number_check = QCheckBox("Numéroter si plusieurs objets (_01, _02...)")
+        self.number_check.setChecked(True)
+        layout.addWidget(self.number_check)
 
         # ---- Couleur de l'Outliner ----
         color_row = QHBoxLayout()
@@ -170,6 +184,7 @@ class ToolWindow(QWidget):
         # ---- Boutons et résultats ----
         # ---- Résultats, puis Valider toujours en dernier ----
 
+        layout.addSpacing(15)
         apply_button = QPushButton("Appliquer le nommage")
         apply_button.clicked.connect(self.apply_clicked)
         layout.addWidget(apply_button)
@@ -202,6 +217,7 @@ class ToolWindow(QWidget):
             "new_name": self.new_name_edit.text().strip(),
             "prefix": self.prefix_edit.text().strip(),
             "suffix": self.suffix_edit.text().strip(),
+            "numbering": self.number_check.isChecked(),
             "use_color": self.color_check.isChecked(),
             # redF(), greenF() et blueF() donnent des valeurs entre 0 et 1
             "color": (self.color.redF(), self.color.greenF(), self.color.blueF()),

@@ -60,7 +60,8 @@ def run_naming(settings):
         raise ValueError("Entre un nom, un préfixe, un suffixe ou coche la couleur.")
 
     return fixes.apply_naming(
-        meshes, settings["new_name"], settings["prefix"], settings["suffix"], color
+        meshes, settings["new_name"], settings["prefix"], settings["suffix"],
+        color, settings["numbering"],
     )
 
 # ---------------- Scale ----------------

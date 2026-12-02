@@ -14,17 +14,31 @@ def show():
     if import_window is not None:
         import_window.close()
 
-    import_window = ui.ImportWindow(on_imported=on_fbx_imported)
+    import_window = ui.ImportWindow(
+        on_imported=on_fbx_imported,
+        on_skipped=on_import_skipped,
+    )
     import_window.show()
 
 
 def on_fbx_imported(nodes):
-    # Appelée après l'import : ferme la fenêtre d'import et ouvre l'outil
-    global import_window
+    # Appelée après l'import : sélectionne les objets et ouvre l'outil
     controller.select_nodes(nodes)
+    close_import_window()
+    show_tool()
+
+
+def on_import_skipped():
+    # Appelée au clic sur "Passer l'import" : ouvre l'outil directement
+    close_import_window()
+    show_tool()
+
+
+def close_import_window():
+    # Ferme la fenêtre d'import (appelée par les deux fonctions ci-dessus)
+    global import_window
     import_window.close()
     import_window = None
-    show_tool()
 
 
 def show_tool():

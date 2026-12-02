@@ -24,24 +24,36 @@ def check_valid_name(name):
         )
 
 
-def apply_naming(objects, new_name, prefix, suffix, color):
+def apply_naming(objects, new_name, prefix, suffix, color, numbering):
     # new_name : nouveau nom de base ("" = garder le nom actuel)
     # color : tuple (r, g, b) entre 0 et 1, ou None pour ne pas colorer
+    # numbering : True = numérote automatiquement (Rock_01, Rock_02...)
     # Retourne la liste des nouveaux noms
+
+    # La numérotation n'a de sens que s'il y a un nouveau nom et plusieurs objets
+    use_numbering = numbering and bool(new_name) and len(objects) > 1
 
     # 1. On prépare et on valide tous les noms AVANT de toucher à la scène
     plan = []
     for index, obj in enumerate(objects, start=1):
         base = obj.split("|")[-1]
-        if new_name:
+        if use_numbering:
+            base = f"{new_name}_{index:02d}"
+        elif new_name:
             base = new_name
-            # Plusieurs objets : on numérote (Rock_01, Rock_02...)
-            if len(objects) > 1:
-                base = f"{new_name}_{index:02d}"
 
         final_name = build_name(base, prefix, suffix)
         check_valid_name(final_name)
         plan.append((obj, final_name))
+
+    # Deux objets ne peuvent pas avoir le même nom : sinon Maya ajoute ses propres chiffres
+    # Un set enlève les doublons : s'il est plus court que la liste, il y en avait
+    final_names = [name for _, name in plan]
+    if len(set(final_names)) < len(final_names):
+        raise ValueError(
+            "Plusieurs objets auraient le même nom. Coche la numérotation "
+            "automatique, ou change le nom, le préfixe ou le suffixe."
+        )
 
     # 2. Tout le travail est regroupé : un seul Ctrl+Z annule tout
     new_names = []
