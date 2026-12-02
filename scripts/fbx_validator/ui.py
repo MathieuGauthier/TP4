@@ -1,6 +1,7 @@
 # FbxValidator : fenêtres PySide6
 
 from maya import OpenMayaUI as omui
+from maya import cmds
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -109,8 +110,10 @@ class ToolWindow(QWidget):
 
         # Couleur choisie pour l'Outliner (orange par défaut)
         self.color = QColor(255, 140, 0)
-
+        # Numéros des scriptJobs actifs (pour les supprimer à la fermeture)
+        self.job_ids = []
         self.build_ui()
+        self.connect_live_signals()
 
     def build_ui(self):
         layout = QVBoxLayout(self)
@@ -197,6 +200,10 @@ class ToolWindow(QWidget):
         validate_button.clicked.connect(self.validate_clicked)
         layout.addWidget(validate_button)
 
+        self.live_check = QCheckBox("Validation en direct")
+        self.live_check.toggled.connect(self.live_toggled)
+        layout.addWidget(self.live_check)
+
         layout.addSpacing(15)
         self.result_list = QListWidget()
         layout.addWidget(self.result_list)
@@ -222,6 +229,69 @@ class ToolWindow(QWidget):
             # redF(), greenF() et blueF() donnent des valeurs entre 0 et 1
             "color": (self.color.redF(), self.color.greenF(), self.color.blueF()),
         }
+
+        # ---------------- Validation en direct ----------------
+
+    def connect_live_signals(self):
+        # Quand l'artiste change un réglage, on relance la validation (si le direct est coché)
+        self.vertex_check.toggled.connect(self.live_refresh)
+        self.ngon_check.toggled.connect(self.live_refresh)
+        self.scale_check.toggled.connect(self.live_refresh)
+        self.name_check.toggled.connect(self.live_refresh)
+        self.max_vertex_spin.valueChanged.connect(self.live_refresh)
+        self.prefix_edit.textChanged.connect(self.live_refresh)
+        self.suffix_edit.textChanged.connect(self.live_refresh)
+
+    def live_toggled(self, checked):
+        # Coché : on écoute la scène et on valide tout de suite. Décoché : on arrête
+        if checked:
+            self.start_live_jobs()
+            self.live_refresh()
+        else:
+            self.stop_live_jobs()
+
+    def start_live_jobs(self):
+        # Maya appelle live_refresh quand la sélection change, ou après un Ctrl+Z / Ctrl+Shift+Z
+        for event in ("SelectionChanged", "Undo", "Redo"):
+            job_id = cmds.scriptJob(event=[event, self.live_refresh])
+            self.job_ids.append(job_id)
+
+    def stop_live_jobs(self):
+        # Supprime les scriptJobs (exists vérifie que le job n'a pas déjà disparu)
+        for job_id in self.job_ids:
+            if cmds.scriptJob(exists=job_id):
+                cmds.scriptJob(kill=job_id, force=True)
+        self.job_ids = []
+
+    def live_refresh(self, *args):
+        # Relance la validation si le direct est coché
+        # *args : les signaux Qt envoient une valeur (True, 5, "SM_"...) qu'on n'utilise pas
+        if not self.live_check.isChecked():
+            return
+
+        try:
+            results = self.on_validate(self.get_settings())
+        except ValueError as error:
+            # En direct, pas de QMessageBox à chaque clic : le message va dans la liste
+            self.result_list.clear()
+            self.result_list.addItem(f"ℹ️ {error}")
+            return
+
+        self.show_results(results)
+
+    def show_action_done(self, text):
+        # Après une correction : en direct, on relance la validation ; sinon on affiche le message
+        if self.live_check.isChecked():
+            self.live_refresh()
+            return
+
+        self.result_list.clear()
+        self.result_list.addItem(text)
+
+    def closeEvent(self, event):
+        # Appelée à la fermeture de la fenêtre : on arrête d'écouter Maya
+        self.stop_live_jobs()
+        super().closeEvent(event)
 
     # ---------------- Couleur ----------------
 
@@ -255,8 +325,7 @@ class ToolWindow(QWidget):
             QMessageBox.warning(self, "Nommage impossible", str(error))
             return
 
-        self.result_list.clear()
-        self.result_list.addItem(
+        self.show_action_done(
             f"✏️ {len(new_names)} objet(s) mis à jour : {', '.join(new_names)}"
         )
 
@@ -267,8 +336,7 @@ class ToolWindow(QWidget):
             QMessageBox.warning(self, "Correction impossible", str(error))
             return
 
-        self.result_list.clear()
-        self.result_list.addItem(f"🔧 Scale gelé sur {count} objet(s)")
+        self.show_action_done(f"🔧 Scale gelé sur {count} objet(s)")
 
         
 
